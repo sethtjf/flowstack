@@ -38,7 +38,6 @@ OPENAI = {
     "reflect": {"displayName": "Reflect", "category": "Productivity"},
 }
 
-# Root plugin.json fields copied from .claude-plugin/plugin.json as-is.
 PORTABLE_FIELDS = (
     "name", "version", "description", "author", "homepage",
     "repository", "license", "keywords",

@@ -47,7 +47,6 @@ jobs:
               echo "exists:  release $tag"
               continue
             fi
-            # Notes: commits that touched this plugin since its previous tag.
             git fetch --quiet --tags origin
             prev=$(git tag --list "${name}--v*" --sort=-v:refname | grep -vx "$tag" | head -n1 || true)
             range="${prev:+$prev..}$tag"

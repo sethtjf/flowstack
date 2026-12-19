@@ -16,12 +16,14 @@ cd "$ROOT"
 DOMAINS=(code work)
 
 for src in shared/skills/*/; do
+  [ -d "$src" ] || continue
   skill="$(basename "$src")"
   for domain in "${DOMAINS[@]}"; do
     dest="plugins/$domain/skills/$skill"
     rm -rf "$dest"
     mkdir -p "$(dirname "$dest")"
     cp -R "${src%/}" "$dest"
+    find "$dest" \( -type d -name __pycache__ -o -type f -name '*.pyc' \) -exec rm -rf {} +
     echo "synced: $dest"
   done
 done
