@@ -19,7 +19,7 @@
 #    bump its semver version in plugins/<name>/.claude-plugin/plugin.json.
 #
 # Exits non-zero if any step fails. If the `claude` CLI is not installed,
-# steps 1 and 2 are skipped with a warning and step 3 still runs.
+# steps 1 and 2 are skipped with a warning and steps 3-6 still run.
 #
 # Usage: scripts/validate.sh [--base <git-ref>]   (from anywhere inside the repo)
 
@@ -74,9 +74,10 @@ fi
 # --- 3: structural checks ---------------------------------------------------
 echo
 echo "==> structural checks"
-python3 -I - "$ROOT" <<'PY' || failed=1
+python3 -B -I - "$ROOT" <<'PY' || failed=1
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -439,6 +440,18 @@ for md in sorted(root.rglob("*.md")):
                         f"{md.relative_to(root)}:{lineno}: broken heading anchor {raw!r}"
                     )
 
+if (root / ".git").exists():
+    tracked_pyc = subprocess.run(
+        ["git", "-C", str(root), "ls-files", "--", "*__pycache__*", "*.pyc"],
+        capture_output=True,
+        text=True,
+    )
+    if tracked_pyc.returncode == 0 and tracked_pyc.stdout.strip():
+        files = ", ".join(tracked_pyc.stdout.strip().splitlines())
+        errors.append(
+            f"tracked Python bytecode found ({files}); remove with git rm --cached"
+        )
+
 for e in errors:
     print(f"FAIL: {e}", file=sys.stderr)
 if errors:
@@ -449,6 +462,7 @@ PY
 # --- 4: shared skills match their source -------------------------------------
 echo
 echo "==> shared skills"
+shared_failed=0
 for src in shared/skills/*/; do
   [ -d "$src" ] || continue
   skill="$(basename "$src")"
@@ -456,18 +470,20 @@ for src in shared/skills/*/; do
     dest="plugins/$domain/skills/$skill"
     if [ ! -d "$dest" ]; then
       fail "$dest missing; run scripts/sync-shared.sh"
-    elif ! diff -r "${src%/}" "$dest" >/dev/null; then
+      shared_failed=1
+    elif ! diff -r --exclude=__pycache__ --exclude='*.pyc' "${src%/}" "$dest" >/dev/null; then
       fail "$dest differs from shared/skills/$skill; edit shared/skills/ and run scripts/sync-shared.sh"
+      shared_failed=1
     fi
   done
 done
-[ "$failed" -eq 0 ] && echo "shared skills match"
+[ "$shared_failed" -eq 0 ] && echo "shared skills match"
 
 # --- 5: OpenAI configs (ChatGPT and Codex) -----------------------------------
 echo
 echo "==> OpenAI configs"
-python3 -I scripts/build-openai.py --check || failed=1
-python3 -I - "$ROOT" <<'PY' || failed=1
+python3 -B -I scripts/build-openai.py --check || failed=1
+python3 -B -I - "$ROOT" <<'PY' || failed=1
 import json
 import re
 import sys
