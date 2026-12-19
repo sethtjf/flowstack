@@ -16,7 +16,7 @@
       "name": "work",
       "source": "./plugins/work",
       "category": "work",
-      "description": "Work workflow: turn Slack, email, calendar, and meeting notes into action items, delegate them to cloud sessions or a local worker, and sign off on every outward send. Includes the shared skills ambition, decide, style, and tldr."
+      "description": "Work workflow: turn Slack, email, calendar, and meeting notes into action items, delegate them to cloud sessions or a local worker, and sign off on every outward send. Includes the shared skills ambition, decide, style, tldr, and write."
     },
     {
       "name": "reflect",
