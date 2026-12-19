@@ -1,6 +1,6 @@
 # flowstack
 
-Seth's personal [Claude Code plugin marketplace](https://code.claude.com/docs/en/plugins/create-marketplace). The marketplace is named `flowstack`, so you add `sethtjf/flowstack` and install `<plugin>@flowstack`. Each plugin does one job, and each skill lives in exactly one plugin. `code` and `work` run tasks in their two domains, mirroring how Claude and ChatGPT keep code and work as separate areas of their apps. `think` and `write` are domain-neutral and pair with either: `think` frames, decides, summarizes, and reflects, and `write` holds Seth's style and the method for longer pieces.
+Seth's personal [Claude Code plugin marketplace](https://code.claude.com/docs/en/plugins/create-marketplace). The marketplace is named `flowstack`, so you add `sethtjf/flowstack` and install `<plugin>@flowstack`. Each plugin does one job, and each skill lives in exactly one plugin. `code` and `work` run tasks in their two domains, mirroring how Claude and ChatGPT keep code and work as separate areas of their apps. `think` and `write` are domain-neutral and pair with either: `think` frames, decides, summarizes, and reflects, and `write` holds Seth's style and the method for longer pieces. `ui` enforces Seth's UI designs in code through oxlint rules rather than prompts.
 
 ## Install
 
@@ -28,8 +28,9 @@ On Claude Code 2.1.275 or later, one command inside a session does both:
 | [`work`](plugins/work) | Run knowledge work: set up a task tool of your choice, turn Slack, email, calendar, and meeting notes into action items, delegate them to cloud sessions or a local worker, and sign off on every outward send. | `/work:setup`, `/work:intake`, `/work:roundup`, `/work:projects`, `/work:deliver`, `/work:review` |
 | [`think`](plugins/think) | Think around a task: make the ask more ambitious, reframe the problem or design, settle open questions with a recommended option, get a TLDR, and introspect on past sessions to improve your setup. | `/think:ambition`, `/think:reframe`, `/think:decide`, `/think:tldr`, `/think:introspect` |
 | [`write`](plugins/write) | Write in Seth's style: the style rules for every reply and draft, and a method for website copy, decks, and narrative. | `/write:style`, `/write:write` |
+| [`ui`](plugins/ui) | Enforce UI designs with deterministic checks: oxlint rules for token colors, spacing and radius scales, z-index layers, arbitrary values, and design-system components, derived from a repo's own usage, plus a hook that lints every UI file Claude edits. | `/ui:capture`, `/ui:enforce` |
 
-A typical setup is `code` or `work` (or both) plus `think` and `write`.
+A typical setup is `code` or `work` (or both) plus `think` and `write`, and `ui` for repos with a front end.
 
 Plugin skills run as `/<plugin-name>:<skill-name>`.
 
@@ -51,7 +52,7 @@ The same plugins install in OpenAI's Codex (CLI, IDE, and desktop app) and the C
 codex plugin marketplace add sethtjf/flowstack
 ```
 
-Then install `code`, `work`, `think`, or `write` from the plugin directory in Codex or the ChatGPT desktop app, and restart the desktop app to pick up changes. To share a plugin with a ChatGPT workspace, a workspace admin publishes it from ChatGPT Plugins, Personal tab ([docs](https://developers.openai.com/codex/plugins/build.md)). In Codex a skill runs as `$<skill>` and in ChatGPT as `@<skill>`, not `/<plugin>:<skill>`. `work` sets `setup` as its onboarding skill, so ChatGPT and Codex run it after install.
+Then install `code`, `work`, `think`, `write`, or `ui` from the plugin directory in Codex or the ChatGPT desktop app, and restart the desktop app to pick up changes. To share a plugin with a ChatGPT workspace, a workspace admin publishes it from ChatGPT Plugins, Personal tab ([docs](https://developers.openai.com/codex/plugins/build.md)). In Codex a skill runs as `$<skill>` and in ChatGPT as `@<skill>`, not `/<plugin>:<skill>`. `work` sets `setup` as its onboarding skill, so ChatGPT and Codex run it after install.
 
 Not everything carries over:
 
@@ -62,7 +63,7 @@ Not everything carries over:
 | `~/.claude/` paths | `/think:introspect` reads Claude Code session history in `~/.claude/projects/`, which Codex does not write, so it finds nothing to review there. `work` falls back from `~/.claude/WORK.md` to `$WORK_MD` or `./WORK.md`. |
 | Scripts in skills (`/write:write`'s optional `scripts/lint.py`, `mcp-audit`'s scorers) | Run only where the agent has a shell and python3, as in Codex. `lint.py` also needs SlopSift or Vale installed locally and reports them as missing otherwise. Untested in ChatGPT. |
 | MCP servers | No plugin bundles one today, so nothing to translate. A future bundled server needs a root `mcp.json` with a transport `type`, and public listing needs a remote HTTPS endpoint. |
-| Hooks | None shipped. OpenAI runs plugin hooks only for manual installs in the Codex desktop app. |
+| Hooks | `ui` ships a `PostToolUse` hook that lints edited files. OpenAI runs plugin hooks only for manual installs in the Codex desktop app, so elsewhere run `/ui:enforce` or the repo's own `oxlint` in CI. |
 
 ## Using a skill without the plugin
 
@@ -75,6 +76,7 @@ Each `plugins/<name>/skills/<skill>/` folder is also a standalone [Agent Skill](
 .agents/plugins/marketplace.json  ChatGPT and Codex marketplace (generated)
 plugins/code, work                domain plugins: run code work and knowledge work
 plugins/think, write              domain-neutral plugins: framing and reflection, writing
+plugins/ui                        design enforcement; oxlint-plugin-ui/ holds the lint rules package
 plugins/*/plugin.json             OpenAI manifest per plugin (generated)
 scripts/build-openai.py           writes the OpenAI manifests from the .claude-plugin ones
 scripts/validate.sh               validation, also run in CI; fails if a skill is copied into a second plugin or an OpenAI manifest drifts

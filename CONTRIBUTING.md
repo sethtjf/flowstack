@@ -50,7 +50,7 @@ Each plugin lives in `plugins/<name>/` and has one entry in `.claude-plugin/mark
 
 ## Where a new skill goes
 
-Each skill lives in exactly one plugin. Put it in `code` or `work` if it only makes sense in that domain, in `think` if it frames, decides, summarizes, or reflects, and in `write` if it produces or checks prose. If a domain skill needs a domain-neutral one, name it in prose ("the `decide` skill if installed") instead of copying it.
+Each skill lives in exactly one plugin. Put it in `code` or `work` if it only makes sense in that domain, in `think` if it frames, decides, summarizes, or reflects, in `write` if it produces or checks prose, and in `ui` if it checks or fixes interface code. A UI rule that can be stated as a pattern over class strings or JSX goes in `plugins/ui/oxlint-plugin-ui` as a lint rule with tests, not in a skill. If a domain skill needs a domain-neutral one, name it in prose ("the `decide` skill if installed") instead of copying it.
 
 ## Rules the validator enforces
 

@@ -15,6 +15,9 @@
 #    schema's top-level rules.
 # 6. Skill script tests: every skill scripts/ directory with Python scripts
 #    must include test_*.py tests, and all discovered tests must pass.
+#    Node packages inside a plugin (plugins/*/*/package.json with a test
+#    script, such as plugins/ui/oxlint-plugin-ui) run `npm test`; install
+#    their dependencies first with `npm ci --prefix <dir>` (CI does).
 # 7. Plugin version bumps (when --base <git-ref> is passed, as in PR CI):
 #    any existing plugin whose shipped files changed since <git-ref> must
 #    bump its semver version in plugins/<name>/.claude-plugin/plugin.json.
@@ -542,6 +545,33 @@ if errors:
 if ran == 0:
     print("no skill script tests found")
 PY
+
+# --- 6b: node package tests inside plugins ------------------------------------
+echo
+echo "==> plugin package tests"
+for pkg in plugins/*/*/package.json; do
+  [ -f "$pkg" ] || continue
+  dir="$(dirname "$pkg")"
+  grep -q '"test"' "$pkg" || continue
+  if ! command -v node >/dev/null 2>&1; then
+    fail "$dir: node is required to run its tests"
+    continue
+  fi
+  if [ ! -d "$dir/node_modules" ]; then
+    if [ -n "${CI:-}" ]; then
+      fail "$dir: dependencies not installed; run npm ci --prefix $dir"
+    else
+      echo "WARN: $dir: dependencies not installed; skipping its tests (run npm ci --prefix $dir)" >&2
+    fi
+    continue
+  fi
+  if out="$(npm test --prefix "$dir" --silent 2>&1)"; then
+    echo "$dir: $(echo "$out" | grep -E '^# (pass|fail)' | tr '\n' ' ')"
+  else
+    echo "$out" >&2
+    fail "$dir: npm test failed"
+  fi
+done
 
 # --- 7: plugin version bumps (when --base <git-ref> is given) ----------------
 if [ -n "$BASE_REF" ]; then

@@ -1,0 +1,17 @@
+{
+  "description": "Lint each JS or TS file Claude edits with the repo's oxlint-plugin-ui rules. Does nothing in repos whose .oxlintrc.json enables no ui/ rule.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B \"${CLAUDE_PLUGIN_ROOT}/skills/enforce/scripts/lint.py\" --hook",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

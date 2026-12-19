@@ -1,6 +1,6 @@
 {
   "name": "flowstack",
-  "description": "Seth's Claude plugins: code and work for doing tasks, think for framing and reflecting, and write for prose in Seth's style.",
+  "description": "Seth's Claude plugins: code and work for doing tasks, think for framing and reflecting, write for prose in Seth's style, and ui for enforcing UI designs with lint rules.",
   "owner": {
     "name": "sethtjf",
     "url": "https://github.com/sethtjf"
@@ -29,6 +29,12 @@
       "source": "./plugins/write",
       "category": "write",
       "description": "Write in Seth's style: style rules plus a write skill for website copy, decks, and narrative."
+    },
+    {
+      "name": "ui",
+      "source": "./plugins/ui",
+      "category": "code",
+      "description": "Enforce Seth's UI designs with deterministic checks: oxlint rules for colors, scales, z-index, arbitrary values, and components, derived from the repo's own usage, plus a hook that lints every UI file Claude edits."
     }
   ]
 }

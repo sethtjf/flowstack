@@ -37,6 +37,7 @@ OPENAI = {
     },
     "think": {"displayName": "Think", "category": "Productivity"},
     "write": {"displayName": "Write", "category": "Productivity"},
+    "ui": {"displayName": "UI", "category": "Coding"},
 }
 
 PORTABLE_FIELDS = (
