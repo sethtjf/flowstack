@@ -70,6 +70,7 @@ scripts/sync-shared.sh
 | No `version` in the marketplace entry | When both are set, `plugin.json` wins without warning. |
 | Skill `name` matches its folder, lowercase letters, digits, and single hyphens, at most 64 chars | [Agent Skills spec](https://agentskills.io/specification). |
 | Shared skill copies match `shared/skills/` | One source, two plugins, no drift. |
+| READMEs and descriptions list every plugin and skill, and relative markdown links resolve | Prevents new or shared skills from drifting out of `README.md`, plugin READMEs, and manifest descriptions (e.g. during merge conflicts). |
 | OpenAI manifests match `scripts/build-openai.py` output and the Agent Plugins schema's top-level keys | They are generated, so a hand edit or a skipped regeneration would ship stale metadata to ChatGPT and Codex. |
 | Marketplace name is not reserved | `claude plugin marketplace add` refuses official Anthropic names such as `claude-plugins-official`. |
 

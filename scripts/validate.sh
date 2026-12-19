@@ -208,6 +208,134 @@ for ref in SHARED_REFS:
                     f"copies of {ref} must be identical"
                 )
 
+
+def strip_fenced_code(text):
+    out, in_fence = [], False
+    for line in text.splitlines():
+        if re.match(r"^\s*```", line):
+            in_fence = not in_fence
+            out.append("")
+        else:
+            out.append("" if in_fence else line)
+    return "\n".join(out)
+
+
+def heading_slugs(text):
+    slugs = set()
+    for heading in re.findall(r"^#{1,6}\s+(.+)$", strip_fenced_code(text), re.M):
+        s = re.sub(r"[^\w\s-]", "", heading.strip().lower())
+        slugs.add(re.sub(r"\s+", "-", s))
+    return slugs
+
+
+readme_path = root / "README.md"
+readme_text = readme_path.read_text(encoding="utf-8") if readme_path.is_file() else ""
+shared_root = root / "shared" / "skills"
+shared_skills = (
+    sorted(p.name for p in shared_root.iterdir() if p.is_dir())
+    if shared_root.is_dir()
+    else []
+)
+shared_set = set(shared_skills)
+
+if market is not None:
+    for entry in market.get("plugins", []):
+        name = entry.get("name")
+        source = entry.get("source")
+        if not name or not isinstance(source, str):
+            continue
+        pdir = (root / source).resolve()
+        if not pdir.is_dir():
+            continue
+
+        if f"(plugins/{name})" not in readme_text:
+            errors.append(
+                f"README.md: missing Plugins table entry linking to plugins/{name}"
+            )
+
+        skills_dir = pdir / "skills"
+        plugin_skills = (
+            sorted(p.name for p in skills_dir.iterdir() if p.is_dir())
+            if skills_dir.is_dir()
+            else []
+        )
+
+        plugin_readme = pdir / "README.md"
+        if not plugin_readme.is_file():
+            errors.append(f"plugins/{name}/README.md: file not found")
+        else:
+            pr_text = plugin_readme.read_text(encoding="utf-8")
+            for sk in plugin_skills:
+                if f"`{sk}`" not in pr_text:
+                    errors.append(
+                        f"plugins/{name}/README.md: does not list skill `{sk}`"
+                    )
+
+        for sk in plugin_skills:
+            if sk in shared_set and name in ("code", "work"):
+                continue
+            cmd = f"`/{name}:{sk}`"
+            if cmd not in readme_text:
+                errors.append(
+                    f"README.md: missing slash command {cmd} in Plugins table"
+                )
+
+        if shared_skills and name in ("code", "work"):
+            mdesc = entry.get("description", "")
+            for sk in shared_skills:
+                if not re.search(rf"\b{re.escape(sk)}\b", mdesc):
+                    errors.append(
+                        f".claude-plugin/marketplace.json ({name}): description does "
+                        f"not mention shared skill {sk!r} (update description and run "
+                        "scripts/build-openai.py)"
+                    )
+            manifest = pdir / ".claude-plugin" / "plugin.json"
+            if manifest.is_file():
+                pdesc = load_json(manifest)
+                if pdesc is not None:
+                    for sk in shared_skills:
+                        if not re.search(rf"\b{re.escape(sk)}\b", pdesc.get("description", "")):
+                            errors.append(
+                                f"{manifest.relative_to(root)}: description does not "
+                                f"mention shared skill {sk!r} (update description and "
+                                "run scripts/build-openai.py)"
+                            )
+
+if shared_skills:
+    for doc_rel in ("README.md", "CONTRIBUTING.md", "shared/README.md"):
+        doc = root / doc_rel
+        if not doc.is_file():
+            continue
+        dtext = doc.read_text(encoding="utf-8")
+        for sk in shared_skills:
+            if f"`{sk}`" not in dtext:
+                errors.append(f"{doc_rel}: missing shared skill `{sk}`")
+
+link_re = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+slug_cache = {}
+for md in sorted(root.rglob("*.md")):
+    if ".git" in md.parts:
+        continue
+    cleaned = strip_fenced_code(md.read_text(encoding="utf-8"))
+    for lineno, line in enumerate(cleaned.splitlines(), 1):
+        for m in link_re.finditer(line):
+            raw = m.group(1).strip()
+            if not raw or raw.startswith(("http://", "https://", "mailto:")):
+                continue
+            path_part, _, anchor = raw.partition("#")
+            target = (md.parent / path_part).resolve() if path_part else md.resolve()
+            if not target.exists():
+                errors.append(
+                    f"{md.relative_to(root)}:{lineno}: broken relative link {raw!r}"
+                )
+            elif anchor and target.is_file() and target.suffix == ".md":
+                if target not in slug_cache:
+                    slug_cache[target] = heading_slugs(target.read_text(encoding="utf-8"))
+                if anchor not in slug_cache[target]:
+                    errors.append(
+                        f"{md.relative_to(root)}:{lineno}: broken heading anchor {raw!r}"
+                    )
+
 for e in errors:
     print(f"FAIL: {e}", file=sys.stderr)
 if errors:
