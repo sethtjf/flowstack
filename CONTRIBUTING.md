@@ -48,15 +48,9 @@ Each plugin lives in `plugins/<name>/` and has one entry in `.claude-plugin/mark
 2. **Bump `version` in `.claude-plugin/plugin.json`.** Installed users keep their cached copy until the version string changes, so an unbumped change never reaches them.
 3. Run `scripts/build-openai.py` to regenerate the ChatGPT and Codex manifests (`plugins/<name>/plugin.json` and `.agents/plugins/marketplace.json`), then `scripts/validate.sh`. Update the README row if the description or commands changed, and commit. The merge to `main` tags and releases the new version.
 
-## Update a shared skill
+## Where a new skill goes
 
-`ambition`, `decide`, `style`, `tldr`, and `write` ship in both `code` and `work`. Edit them only in `shared/skills/<skill>/`, then copy them into both plugins and bump both versions:
-
-```bash
-scripts/sync-shared.sh
-```
-
-`scripts/validate.sh` fails if `plugins/code/skills/<skill>/` or `plugins/work/skills/<skill>/` differs from the source.
+Each skill lives in exactly one plugin. Put it in `code` or `work` if it only makes sense in that domain, in `think` if it frames, decides, summarizes, or reflects, and in `write` if it produces or checks prose. If a domain skill needs a domain-neutral one, name it in prose ("the `decide` skill if installed") instead of copying it.
 
 ## Rules the validator enforces
 
@@ -69,7 +63,7 @@ scripts/sync-shared.sh
 | `license` and `version` set in `plugin.json` | Anthropic's plugin directory rejects plugins without a license. Version drives updates. |
 | No `version` in the marketplace entry | When both are set, `plugin.json` wins without warning. |
 | Skill `name` matches its folder, lowercase letters, digits, and single hyphens, at most 64 chars | [Agent Skills spec](https://agentskills.io/specification). |
-| Shared skill copies match `shared/skills/` | One source, two plugins, no drift. |
+| No `SKILL.md` appears in two plugins | One home per skill: one place to edit and one slash command. |
 | OpenAI manifests match `scripts/build-openai.py` output and the Agent Plugins schema's top-level keys | They are generated, so a hand edit or a skipped regeneration would ship stale metadata to ChatGPT and Codex. |
 | Marketplace name is not reserved | `claude plugin marketplace add` refuses official Anthropic names such as `claude-plugins-official`. |
 

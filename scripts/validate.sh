@@ -6,13 +6,14 @@
 # 3. Structural checks the CLI does not cover: JSON syntax, `source` paths
 #    that exist, marketplace/plugin.json name agreement, license fields,
 #    skill names, and plugin directories missing from marketplace.json.
-# 4. Shared skills: every shared/skills/<skill>/ must exist, byte for byte,
-#    in plugins/code/skills/ and plugins/work/skills/ (scripts/sync-shared.sh).
+# 4. One home per skill: no SKILL.md is copied into a second plugin, so
+#    every skill has one source and one slash command. (code and work each
+#    have their own, different, roundup and deliver.)
 # 5. OpenAI configs (ChatGPT and Codex): .agents/plugins/marketplace.json and
 #    plugins/<name>/plugin.json must match what scripts/build-openai.py
 #    generates, and each plugin.json must fit the portable Agent Plugins
 #    schema's top-level rules.
-# 6. Skill script tests: shared/skills/write/scripts/test_lint.py (fake
+# 6. Skill script tests: plugins/write/skills/write/scripts/test_lint.py (fake
 #    linters, so it needs only python3).
 #
 # Exits non-zero if any step fails. If the `claude` CLI is not installed,
@@ -215,22 +216,25 @@ if errors:
 print("structural checks passed")
 PY
 
-# --- 4: shared skills match their source -------------------------------------
+# --- 4: one home per skill ----------------------------------------------------
 echo
-echo "==> shared skills"
-for src in shared/skills/*/; do
-  [ -d "$src" ] || continue
-  skill="$(basename "$src")"
-  for domain in code work; do
-    dest="plugins/$domain/skills/$skill"
-    if [ ! -d "$dest" ]; then
-      fail "$dest missing; run scripts/sync-shared.sh"
-    elif ! diff -r "${src%/}" "$dest" >/dev/null; then
-      fail "$dest differs from shared/skills/$skill; edit shared/skills/ and run scripts/sync-shared.sh"
-    fi
-  done
-done
-[ "$failed" -eq 0 ] && echo "shared skills match"
+echo "==> one home per skill"
+python3 -I - "$ROOT" <<'PY' || failed=1
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+root = Path(sys.argv[1])
+by_text = defaultdict(list)
+for skill_md in sorted(root.glob("plugins/*/skills/*/SKILL.md")):
+    by_text[skill_md.read_bytes()].append(str(skill_md.relative_to(root)))
+dupes = [paths for paths in by_text.values() if len(paths) > 1]
+for paths in dupes:
+    print(f"FAIL: same SKILL.md in more than one plugin: {', '.join(paths)}", file=sys.stderr)
+if dupes:
+    sys.exit(1)
+print("every skill lives in exactly one plugin")
+PY
 
 # --- 5: OpenAI configs (ChatGPT and Codex) -----------------------------------
 echo
@@ -289,11 +293,11 @@ PY
 # --- 6: skill script tests ---------------------------------------------------
 echo
 echo "==> skill script tests"
-if out="$(python3 -I shared/skills/write/scripts/test_lint.py 2>&1)"; then
+if out="$(python3 -I plugins/write/skills/write/scripts/test_lint.py 2>&1)"; then
   echo "$out" | tail -n 1
 else
   echo "$out" >&2
-  fail "shared/skills/write/scripts/test_lint.py failed"
+  fail "plugins/write/skills/write/scripts/test_lint.py failed"
 fi
 
 echo

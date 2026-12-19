@@ -1,6 +1,6 @@
 # flowstack
 
-Seth's personal [Claude Code plugin marketplace](https://code.claude.com/docs/en/plugins/create-marketplace). The marketplace is named `flowstack`, so you add `sethtjf/flowstack` and install `<plugin>@flowstack`. Plugins are grouped into two domains, code and work, mirroring how Claude and ChatGPT keep code and work as separate areas of their apps. `code` and `work` are for doing tasks, and each ships the five domain-neutral [shared skills](shared) (`ambition`, `decide`, `style`, `tldr`, `write`), so each harness needs only its own plugin. A third plugin, `reflect`, is for improving the setup itself from session history.
+Seth's personal [Claude Code plugin marketplace](https://code.claude.com/docs/en/plugins/create-marketplace). The marketplace is named `flowstack`, so you add `sethtjf/flowstack` and install `<plugin>@flowstack`. Each plugin does one job, and each skill lives in exactly one plugin. `code` and `work` run tasks in their two domains, mirroring how Claude and ChatGPT keep code and work as separate areas of their apps. `think` and `write` are domain-neutral and pair with either: `think` frames, decides, summarizes, and reflects, and `write` holds Seth's style and the method for longer pieces.
 
 ## Install
 
@@ -22,12 +22,14 @@ On Claude Code 2.1.275 or later, one command inside a session does both:
 
 ## Plugins
 
-| Domain | Plugin | Description | Slash commands |
-| :- | :- | :- | :- |
-| code | [`code`](plugins/code) | Board epics, round up PRs, issues, and agent sessions into one land-and-launch plan, deliver an item locally, parallelize sequential async calls on hot paths, reframe a problem or design before building it, and audit MCP servers you build. Pairs with [pstack](https://github.com/cursor/plugins/tree/main/pstack) for building and verifying code. | `/code:epics`, `/code:roundup`, `/code:deliver`, `/code:parallelize`, `/code:reframe`, `/code:mcp-audit` |
-| work | [`work`](plugins/work) | Set up a task tool of your choice, turn Slack, email, calendar, and meeting notes into action items, delegate them to cloud sessions or a local worker, and sign off on every outward send. | `/work:setup`, `/work:intake`, `/work:roundup`, `/work:projects`, `/work:deliver`, `/work:review` |
-| both | [shared skills](shared) | Frame a task, settle open questions with a recommended option, write in Seth's style, get a TLDR recap or why-it-matters refresher, and compose or edit website copy, decks, and narrative. Shipped in `code` and `work` from one source in `shared/skills/`. | `/code:ambition` or `/work:ambition`, and likewise `decide`, `style`, `tldr`, `write` |
-| reflect | [`reflect`](plugins/reflect) | Review past chats and sessions, find patterns, and interview you until you can name what to change in your setup. | `/reflect:introspect` |
+| Plugin | Job | Slash commands |
+| :- | :- | :- |
+| [`code`](plugins/code) | Run code work: board epics, round up PRs, issues, and agent sessions into one land-and-launch plan, deliver an item locally, parallelize sequential async calls on hot paths, and audit MCP servers you build. Pairs with [pstack](https://github.com/cursor/plugins/tree/main/pstack) for building and verifying code. | `/code:epics`, `/code:roundup`, `/code:deliver`, `/code:parallelize`, `/code:mcp-audit` |
+| [`work`](plugins/work) | Run knowledge work: set up a task tool of your choice, turn Slack, email, calendar, and meeting notes into action items, delegate them to cloud sessions or a local worker, and sign off on every outward send. | `/work:setup`, `/work:intake`, `/work:roundup`, `/work:projects`, `/work:deliver`, `/work:review` |
+| [`think`](plugins/think) | Think around a task: make the ask more ambitious, reframe the problem or design, settle open questions with a recommended option, get a TLDR, and introspect on past sessions to improve your setup. | `/think:ambition`, `/think:reframe`, `/think:decide`, `/think:tldr`, `/think:introspect` |
+| [`write`](plugins/write) | Write in Seth's style: the style rules for every reply and draft, and a method for website copy, decks, and narrative. | `/write:style`, `/write:write` |
+
+A typical setup is `code` or `work` (or both) plus `think` and `write`.
 
 Plugin skills run as `/<plugin-name>:<skill-name>`.
 
@@ -49,7 +51,7 @@ The same plugins install in OpenAI's Codex (CLI, IDE, and desktop app) and the C
 codex plugin marketplace add sethtjf/flowstack
 ```
 
-Then install `code`, `work`, or `reflect` from the plugin directory in Codex or the ChatGPT desktop app, and restart the desktop app to pick up changes. To share a plugin with a ChatGPT workspace, a workspace admin publishes it from ChatGPT Plugins, Personal tab ([docs](https://developers.openai.com/codex/plugins/build.md)). In Codex a skill runs as `$<skill>` and in ChatGPT as `@<skill>`, not `/<plugin>:<skill>`. `work` sets `setup` as its onboarding skill, so ChatGPT and Codex run it after install.
+Then install `code`, `work`, `think`, or `write` from the plugin directory in Codex or the ChatGPT desktop app, and restart the desktop app to pick up changes. To share a plugin with a ChatGPT workspace, a workspace admin publishes it from ChatGPT Plugins, Personal tab ([docs](https://developers.openai.com/codex/plugins/build.md)). In Codex a skill runs as `$<skill>` and in ChatGPT as `@<skill>`, not `/<plugin>:<skill>`. `work` sets `setup` as its onboarding skill, so ChatGPT and Codex run it after install.
 
 Not everything carries over:
 
@@ -57,8 +59,8 @@ Not everything carries over:
 | :- | :- |
 | Subagents in `agents/` (`implementer`, `test-runner`, `worker`, `checker`) | No plugin equivalent; the folders are ignored. `/code:deliver` and `/work:deliver` delegate to them, so expect the model to do that work inline. Untested. |
 | `AskUserQuestion` in `ambition`, `decide`, `style`, and `write` | Not available. Each skill already falls back to numbered options with the recommended one first. |
-| `~/.claude/` paths | `/reflect:introspect` reads Claude Code session history in `~/.claude/projects/`, which Codex does not write, so it finds nothing to review there. `work` falls back from `~/.claude/WORK.md` to `$WORK_MD` or `./WORK.md`. |
-| Scripts in skills (`write`'s optional `scripts/lint.py`, `mcp-audit`'s scorers) | Run only where the agent has a shell and python3, as in Codex. `lint.py` also needs SlopSift or Vale installed locally and reports them as missing otherwise. Untested in ChatGPT. |
+| `~/.claude/` paths | `/think:introspect` reads Claude Code session history in `~/.claude/projects/`, which Codex does not write, so it finds nothing to review there. `work` falls back from `~/.claude/WORK.md` to `$WORK_MD` or `./WORK.md`. |
+| Scripts in skills (`/write:write`'s optional `scripts/lint.py`, `mcp-audit`'s scorers) | Run only where the agent has a shell and python3, as in Codex. `lint.py` also needs SlopSift or Vale installed locally and reports them as missing otherwise. Untested in ChatGPT. |
 | MCP servers | No plugin bundles one today, so nothing to translate. A future bundled server needs a root `mcp.json` with a transport `type`, and public listing needs a remote HTTPS endpoint. |
 | Hooks | None shipped. OpenAI runs plugin hooks only for manual installs in the Codex desktop app. |
 
@@ -71,37 +73,45 @@ Each `plugins/<name>/skills/<skill>/` folder is also a standalone [Agent Skill](
 ```
 .claude-plugin/marketplace.json   marketplace manifest (name: flowstack)
 .agents/plugins/marketplace.json  ChatGPT and Codex marketplace (generated)
-plugins/code, work, reflect       the three plugins; plugin.json at each root is generated for OpenAI
-shared/skills/                    the one editable copy of the shared skills
-scripts/sync-shared.sh            copies shared/skills/ into both plugins
+plugins/code, work                domain plugins: run code work and knowledge work
+plugins/think, write              domain-neutral plugins: framing and reflection, writing
+plugins/*/plugin.json             OpenAI manifest per plugin (generated)
 scripts/build-openai.py           writes the OpenAI manifests from the .claude-plugin ones
-scripts/validate.sh               validation, also run in CI; fails if a copy or OpenAI manifest drifts
+scripts/validate.sh               validation, also run in CI; fails if a skill is copied into a second plugin or an OpenAI manifest drifts
 .github/workflows/validate.yml    runs validate.sh on push and PRs
 ```
 
-
-To change a shared skill, edit `shared/skills/<skill>/` and run `scripts/sync-shared.sh`; never edit the copies under `plugins/`. Upgrading from the old plugin names? See [Migrating from older plugins](#migrating-from-older-plugins). To add or update a plugin, see [CONTRIBUTING.md](CONTRIBUTING.md).
+Every skill has one home, so edit it where it lives. Upgrading from older plugin names? See [Migrating from older plugins](#migrating-from-older-plugins). To add or update a plugin, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Migrating from older plugins
 
-The marketplace was renamed from `sethtjf` to `flowstack` (repo `sethtjf/flowstack`, formerly `sethtjf/plugins`). `workflow` and `mcp-servers` became `code`. `style`, `decide`, and `ambition` now ship inside both `code` and `work`, and `introspect` moved to `reflect`. Reinstall once per machine:
+**From `reflect` and the shared skills (December 2026).** `ambition`, `decide`, `style`, `tldr`, and `write` no longer ship inside both `code` and `work`, `reframe` left `code`, and `reflect` is gone. Install the two new plugins and remove `reflect`:
 
 ```bash
-claude plugin marketplace remove sethtjf
-claude plugin marketplace add sethtjf/flowstack
-claude plugin install code@flowstack
-claude plugin install work@flowstack
-claude plugin install reflect@flowstack
+claude plugin marketplace update flowstack
+claude plugin install think@flowstack
+claude plugin install write@flowstack
+claude plugin uninstall reflect@flowstack
 ```
-
-Removing the `sethtjf` marketplace also removes every plugin installed from it (`writing`, `thinking`, `workflow`, `mcp-servers`, `flow`, or the new names). If you added the short-lived `flow` marketplace, remove it too: `claude plugin marketplace remove flow`. Then replace any `@sethtjf` keys in `settings.json` (`enabledPlugins`) and dotfiles.
 
 | Old command | New command |
 | :- | :- |
-| `/writing:style` | `/code:style` or `/work:style` |
-| `/writing:open-questions` | `/code:decide` or `/work:decide` |
-| `/thinking:ambition` | `/code:ambition` or `/work:ambition` |
-| `/thinking:introspect` | `/reflect:introspect` |
+| `/code:ambition`, `/work:ambition` | `/think:ambition` |
+| `/code:decide`, `/work:decide` | `/think:decide` |
+| `/code:tldr`, `/work:tldr` | `/think:tldr` |
+| `/code:reframe` | `/think:reframe` |
+| `/reflect:introspect` | `/think:introspect` |
+| `/code:style`, `/work:style` | `/write:style` |
+| `/code:write`, `/work:write` | `/write:write` |
+
+**From the `sethtjf` marketplace (November 2026).** The marketplace was renamed from `sethtjf` to `flowstack` (repo `sethtjf/flowstack`, formerly `sethtjf/plugins`). Remove the old marketplace, which also removes every plugin installed from it (`writing`, `thinking`, `workflow`, `mcp-servers`, `flow`), then add `sethtjf/flowstack` and install as above. If you added the short-lived `flow` marketplace, remove it too: `claude plugin marketplace remove flow`. Replace any `@sethtjf` keys in `settings.json` (`enabledPlugins`) and dotfiles.
+
+| Old command | New command |
+| :- | :- |
+| `/writing:style` | `/write:style` |
+| `/writing:open-questions` | `/think:decide` |
+| `/thinking:ambition` | `/think:ambition` |
+| `/thinking:introspect` | `/think:introspect` |
 | `/workflow:roundup` | `/code:roundup` |
 | `/workflow:epics` | `/code:epics` |
 | `/workflow:deliver` | `/code:deliver` |

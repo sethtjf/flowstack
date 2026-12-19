@@ -35,7 +35,8 @@ OPENAI = {
         "category": "Productivity",
         "onboardingSkill": "./skills/setup/SKILL.md",
     },
-    "reflect": {"displayName": "Reflect", "category": "Productivity"},
+    "think": {"displayName": "Think", "category": "Productivity"},
+    "write": {"displayName": "Write", "category": "Productivity"},
 }
 
 # Root plugin.json fields copied from .claude-plugin/plugin.json as-is.
