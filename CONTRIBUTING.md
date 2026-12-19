@@ -63,12 +63,12 @@ scripts/sync-shared.sh
 | Rule | Why |
 | :- | :- |
 | Every `source` directory exists | `claude plugin validate` passes a missing directory. Install then fails with `Source path does not exist`. |
-| Entry `name` equals `plugin.json` `name` | Otherwise install fails with "Plugin not found in marketplace." |
+| Entry `name` equals `plugin.json` `name` and folder name | Otherwise install fails with "Plugin not found in marketplace" and `tag-releases.yml` reads the wrong path. |
 | `source` starts with `./`, no `..` | Relative sources resolve from the repo root and cannot leave it. |
 | Every `plugins/*` directory has an entry | Catches a plugin that was unzipped but never listed. |
-| `license` and `version` set in `plugin.json` | Anthropic's plugin directory rejects plugins without a license. Version drives updates. |
+| `license`, semver `version`, `description`, `author` matching marketplace `owner`, `homepage`, and `repository` set in `plugin.json` | Anthropic's plugin directory rejects plugins without a license; semver drives tag sorting and updates; matching `author` prevents Claude Code from misattributing plugins. |
 | No `version` in the marketplace entry | When both are set, `plugin.json` wins without warning. |
-| Skill `name` matches its folder, lowercase letters, digits, and single hyphens, at most 64 chars | [Agent Skills spec](https://agentskills.io/specification). |
+| Skill `name` matches its folder (lowercase letters, digits, single hyphens, max 64 chars) and `description` is set (max 1024 chars); agent `name` matches filename stem with `description` set | [Agent Skills spec](https://agentskills.io/specification) and subagent frontmatter rules. |
 | Shared skill copies match `shared/skills/` | One source, two plugins, no drift. |
 | READMEs and descriptions list every plugin and skill, and relative markdown links resolve | Prevents new or shared skills from drifting out of `README.md`, plugin READMEs, and manifest descriptions (e.g. during merge conflicts). |
 | OpenAI manifests match `scripts/build-openai.py` output and the Agent Plugins schema's top-level keys | They are generated, so a hand edit or a skipped regeneration would ship stale metadata to ChatGPT and Codex. |

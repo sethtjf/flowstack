@@ -78,6 +78,7 @@ RESERVED = {
 }
 KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SKILL_NAME = KEBAB  # Agent Skills spec: lowercase, digits, single hyphens
+SEMVER = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
 
 
 def load_json(path):
@@ -90,16 +91,19 @@ def load_json(path):
     return None
 
 
-def frontmatter_name(skill_md):
-    text = skill_md.read_text(encoding="utf-8")
+def frontmatter_fields(md_path):
+    text = md_path.read_text(encoding="utf-8")
     m = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.S)
     if not m:
-        return None
+        return {}
+    fields = {}
     for line in m.group(1).splitlines():
-        k, _, v = line.partition(":")
-        if k.strip() == "name":
-            return v.strip().strip("'\"")
-    return None
+        if not line or line[0].isspace():
+            continue
+        k, sep, v = line.partition(":")
+        if sep:
+            fields[k.strip()] = v.strip().strip("'\"")
+    return fields
 
 
 market = load_json(root / ".claude-plugin" / "marketplace.json")
@@ -109,6 +113,16 @@ if market is not None:
         errors.append(f"marketplace name {mname!r} is not kebab-case")
     if mname.lower() in RESERVED or mname.startswith("claudeai-"):
         errors.append(f"marketplace name {mname!r} is reserved by Claude Code")
+
+    owner = market.get("owner") or {}
+    owner_name = owner.get("name") if isinstance(owner, dict) else None
+    owner_url = owner.get("url") if isinstance(owner, dict) else None
+    if not isinstance(owner_name, str) or not owner_name:
+        errors.append(".claude-plugin/marketplace.json: missing 'owner.name'")
+    if not isinstance(owner_url, str) or not owner_url.startswith("https://"):
+        errors.append(
+            ".claude-plugin/marketplace.json: 'owner.url' must be an https:// URL"
+        )
 
     listed_dirs = set()
     seen_names = set()
@@ -140,6 +154,11 @@ if market is not None:
         if not pdir.is_dir():
             errors.append(f"{where}: source directory {source} does not exist")
             continue
+        if pdir.name != name:
+            errors.append(
+                f"{where}: directory name {pdir.name!r} must match plugin name "
+                f"{name!r} (tag-releases.yml reads git log for plugins/{name})"
+            )
 
         manifest = pdir / ".claude-plugin" / "plugin.json"
         plugin = load_json(manifest)
@@ -154,8 +173,41 @@ if market is not None:
             )
         if not plugin.get("license"):
             errors.append(f"{rel}: missing 'license'")
-        if not plugin.get("version"):
+        version = plugin.get("version")
+        if not isinstance(version, str) or not version:
             errors.append(f"{rel}: missing 'version'")
+        elif not SEMVER.match(version):
+            errors.append(
+                f"{rel}: version {version!r} must be semver (MAJOR.MINOR.PATCH)"
+            )
+        if not isinstance(plugin.get("description"), str) or not plugin["description"].strip():
+            errors.append(f"{rel}: missing 'description'")
+
+        author = plugin.get("author")
+        if not isinstance(author, dict):
+            errors.append(
+                f"{rel}: missing 'author' object matching marketplace owner"
+            )
+        else:
+            if not isinstance(author.get("name"), str) or not author["name"]:
+                errors.append(f"{rel}: missing 'author.name'")
+            elif owner_name and author["name"] != owner_name:
+                errors.append(
+                    f"{rel}: author.name {author['name']!r} must match "
+                    f"marketplace owner.name {owner_name!r}"
+                )
+            if not isinstance(author.get("url"), str) or not author["url"].startswith("https://"):
+                errors.append(f"{rel}: 'author.url' must be an https:// URL")
+            elif owner_url and author["url"] != owner_url:
+                errors.append(
+                    f"{rel}: author.url {author['url']!r} must match "
+                    f"marketplace owner.url {owner_url!r}"
+                )
+        for url_field in ("homepage", "repository"):
+            val = plugin.get(url_field)
+            if not isinstance(val, str) or not val.startswith("https://"):
+                errors.append(f"{rel}: {url_field!r} must be an https:// URL")
+
         if "version" in entry:
             errors.append(
                 f"{where}: set 'version' only in {rel}, not in the "
@@ -170,20 +222,50 @@ if market is not None:
                 if not skill_md.is_file():
                     errors.append(f"{srel}: missing SKILL.md")
                     continue
-                sname = frontmatter_name(skill_md)
+                fm = frontmatter_fields(skill_md)
+                sname = fm.get("name")
                 if not sname:
                     errors.append(f"{srel}/SKILL.md: missing 'name' in frontmatter")
-                    continue
-                if not SKILL_NAME.match(sname) or len(sname) > 64:
+                else:
+                    if not SKILL_NAME.match(sname) or len(sname) > 64:
+                        errors.append(
+                            f"{srel}/SKILL.md: name {sname!r} must be lowercase "
+                            "letters, digits, and single hyphens, max 64 chars"
+                        )
+                    if sname != sdir.name:
+                        errors.append(
+                            f"{srel}/SKILL.md: name {sname!r} does not match "
+                            f"folder name {sdir.name!r}"
+                        )
+                sdesc = fm.get("description", "")
+                if not sdesc:
                     errors.append(
-                        f"{srel}/SKILL.md: name {sname!r} must be lowercase "
-                        "letters, digits, and single hyphens, max 64 chars"
+                        f"{srel}/SKILL.md: missing 'description' in frontmatter"
                     )
-                if sname != sdir.name:
+                elif len(sdesc) > 1024:
                     errors.append(
-                        f"{srel}/SKILL.md: name {sname!r} does not match "
-                        f"folder name {sdir.name!r}"
+                        f"{srel}/SKILL.md: frontmatter 'description' is "
+                        f"{len(sdesc)} chars (Agent Skills spec max is 1024)"
                     )
+
+        agents_dir = pdir / "agents"
+        if agents_dir.is_dir():
+            for agent_md in sorted(agents_dir.glob("*.md")):
+                arel = agent_md.relative_to(root)
+                afm = frontmatter_fields(agent_md)
+                aname = afm.get("name")
+                if not aname:
+                    errors.append(f"{arel}: missing 'name' in frontmatter")
+                else:
+                    if not KEBAB.match(aname):
+                        errors.append(f"{arel}: name {aname!r} must be kebab-case")
+                    if aname != agent_md.stem:
+                        errors.append(
+                            f"{arel}: name {aname!r} does not match filename "
+                            f"{agent_md.stem!r}"
+                        )
+                if not afm.get("description"):
+                    errors.append(f"{arel}: missing 'description' in frontmatter")
 
     plugins_root = root / "plugins"
     if plugins_root.is_dir():
