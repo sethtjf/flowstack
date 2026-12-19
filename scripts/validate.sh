@@ -12,8 +12,8 @@
 #    plugins/<name>/plugin.json must match what scripts/build-openai.py
 #    generates, and each plugin.json must fit the portable Agent Plugins
 #    schema's top-level rules.
-# 6. Skill script tests: shared/skills/write/scripts/test_lint.py (fake
-#    linters, so it needs only python3).
+# 6. Skill script tests: every skill scripts/ directory with Python scripts
+#    must include test_*.py tests, and all discovered tests must pass.
 #
 # Exits non-zero if any step fails. If the `claude` CLI is not installed,
 # steps 1 and 2 are skipped with a warning and step 3 still runs.
@@ -289,12 +289,65 @@ PY
 # --- 6: skill script tests ---------------------------------------------------
 echo
 echo "==> skill script tests"
-if out="$(python3 -I shared/skills/write/scripts/test_lint.py 2>&1)"; then
-  echo "$out" | tail -n 1
-else
-  echo "$out" >&2
-  fail "shared/skills/write/scripts/test_lint.py failed"
-fi
+python3 -B -I - "$ROOT" <<'PY' || failed=1
+import subprocess
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+shared_root = root / "shared" / "skills"
+shared_skills = (
+    {p.name for p in shared_root.iterdir() if p.is_dir()}
+    if shared_root.is_dir()
+    else set()
+)
+
+script_dirs = []
+if shared_root.is_dir():
+    script_dirs.extend(sorted(shared_root.glob("*/scripts")))
+for sdir in sorted((root / "plugins").glob("*/skills/*/scripts")):
+    if sdir.parent.name in shared_skills:
+        continue
+    script_dirs.append(sdir)
+
+errors = []
+ran = 0
+for sdir in script_dirs:
+    if not sdir.is_dir():
+        continue
+    py_files = sorted(sdir.glob("*.py"))
+    tests = [p for p in py_files if p.name.startswith("test_")]
+    impls = [p for p in py_files if not p.name.startswith("test_")]
+    rel_dir = sdir.relative_to(root)
+    if impls and not tests:
+        errors.append(
+            f"{rel_dir}: has Python script(s) ({', '.join(p.name for p in impls)}) "
+            "but no test_*.py; add unit tests alongside the scripts"
+        )
+        continue
+    for test in tests:
+        ran += 1
+        rel = test.relative_to(root)
+        proc = subprocess.run(
+            [sys.executable, "-B", "-I", str(test)],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode == 0:
+            summary = (proc.stderr or proc.stdout).strip().splitlines()[-1]
+            print(f"{rel}: {summary}")
+        else:
+            sys.stderr.write(proc.stdout)
+            sys.stderr.write(proc.stderr)
+            errors.append(f"{rel} failed")
+
+for e in errors:
+    print(f"FAIL: {e}", file=sys.stderr)
+if errors:
+    sys.exit(1)
+if ran == 0:
+    print("no skill script tests found")
+PY
 
 echo
 if [ "$failed" -ne 0 ]; then

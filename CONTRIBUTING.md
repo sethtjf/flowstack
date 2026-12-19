@@ -71,6 +71,7 @@ scripts/sync-shared.sh
 | Skill `name` matches its folder, lowercase letters, digits, and single hyphens, at most 64 chars | [Agent Skills spec](https://agentskills.io/specification). |
 | Shared skill copies match `shared/skills/` | One source, two plugins, no drift. |
 | OpenAI manifests match `scripts/build-openai.py` output and the Agent Plugins schema's top-level keys | They are generated, so a hand edit or a skipped regeneration would ship stale metadata to ChatGPT and Codex. |
+| Every skill `scripts/` folder with Python scripts has `test_*.py` tests and passes them | Prevents untested skill scripts and rubric/doc drift from shipping silently. |
 | Marketplace name is not reserved | `claude plugin marketplace add` refuses official Anthropic names such as `claude-plugins-official`. |
 
 ## Test an install locally

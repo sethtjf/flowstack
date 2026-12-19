@@ -62,8 +62,11 @@ def prefix_of(name):
 
 
 def load_tools(path):
-    with open(path) as f:
-        data = json.load(f)
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError) as e:
+        raise SystemExit(f"error: could not parse {path}: {e}")
     if isinstance(data, dict):
         if "tools" in data:
             return data["tools"]
