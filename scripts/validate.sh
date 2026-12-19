@@ -13,8 +13,8 @@
 #    plugins/<name>/plugin.json must match what scripts/build-openai.py
 #    generates, and each plugin.json must fit the portable Agent Plugins
 #    schema's top-level rules.
-# 6. Skill script tests: plugins/write/skills/write/scripts/test_lint.py (fake
-#    linters, so it needs only python3).
+# 6. Skill script tests: every skill scripts/ directory with Python scripts
+#    must include test_*.py tests, and all discovered tests must pass.
 #
 # Exits non-zero if any step fails. If the `claude` CLI is not installed,
 # steps 1 and 2 are skipped with a warning and step 3 still runs.
@@ -79,6 +79,7 @@ RESERVED = {
 }
 KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SKILL_NAME = KEBAB  # Agent Skills spec: lowercase, digits, single hyphens
+SEMVER = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
 
 
 def load_json(path):
@@ -91,16 +92,19 @@ def load_json(path):
     return None
 
 
-def frontmatter_name(skill_md):
-    text = skill_md.read_text(encoding="utf-8")
+def frontmatter_fields(md_path):
+    text = md_path.read_text(encoding="utf-8")
     m = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.S)
     if not m:
-        return None
+        return {}
+    fields = {}
     for line in m.group(1).splitlines():
-        k, _, v = line.partition(":")
-        if k.strip() == "name":
-            return v.strip().strip("'\"")
-    return None
+        if not line or line[0].isspace():
+            continue
+        k, sep, v = line.partition(":")
+        if sep:
+            fields[k.strip()] = v.strip().strip("'\"")
+    return fields
 
 
 market = load_json(root / ".claude-plugin" / "marketplace.json")
@@ -110,6 +114,16 @@ if market is not None:
         errors.append(f"marketplace name {mname!r} is not kebab-case")
     if mname.lower() in RESERVED or mname.startswith("claudeai-"):
         errors.append(f"marketplace name {mname!r} is reserved by Claude Code")
+
+    owner = market.get("owner") or {}
+    owner_name = owner.get("name") if isinstance(owner, dict) else None
+    owner_url = owner.get("url") if isinstance(owner, dict) else None
+    if not isinstance(owner_name, str) or not owner_name:
+        errors.append(".claude-plugin/marketplace.json: missing 'owner.name'")
+    if not isinstance(owner_url, str) or not owner_url.startswith("https://"):
+        errors.append(
+            ".claude-plugin/marketplace.json: 'owner.url' must be an https:// URL"
+        )
 
     listed_dirs = set()
     seen_names = set()
@@ -141,6 +155,11 @@ if market is not None:
         if not pdir.is_dir():
             errors.append(f"{where}: source directory {source} does not exist")
             continue
+        if pdir.name != name:
+            errors.append(
+                f"{where}: directory name {pdir.name!r} must match plugin name "
+                f"{name!r} (tag-releases.yml reads git log for plugins/{name})"
+            )
 
         manifest = pdir / ".claude-plugin" / "plugin.json"
         plugin = load_json(manifest)
@@ -155,8 +174,41 @@ if market is not None:
             )
         if not plugin.get("license"):
             errors.append(f"{rel}: missing 'license'")
-        if not plugin.get("version"):
+        version = plugin.get("version")
+        if not isinstance(version, str) or not version:
             errors.append(f"{rel}: missing 'version'")
+        elif not SEMVER.match(version):
+            errors.append(
+                f"{rel}: version {version!r} must be semver (MAJOR.MINOR.PATCH)"
+            )
+        if not isinstance(plugin.get("description"), str) or not plugin["description"].strip():
+            errors.append(f"{rel}: missing 'description'")
+
+        author = plugin.get("author")
+        if not isinstance(author, dict):
+            errors.append(
+                f"{rel}: missing 'author' object matching marketplace owner"
+            )
+        else:
+            if not isinstance(author.get("name"), str) or not author["name"]:
+                errors.append(f"{rel}: missing 'author.name'")
+            elif owner_name and author["name"] != owner_name:
+                errors.append(
+                    f"{rel}: author.name {author['name']!r} must match "
+                    f"marketplace owner.name {owner_name!r}"
+                )
+            if not isinstance(author.get("url"), str) or not author["url"].startswith("https://"):
+                errors.append(f"{rel}: 'author.url' must be an https:// URL")
+            elif owner_url and author["url"] != owner_url:
+                errors.append(
+                    f"{rel}: author.url {author['url']!r} must match "
+                    f"marketplace owner.url {owner_url!r}"
+                )
+        for url_field in ("homepage", "repository"):
+            val = plugin.get(url_field)
+            if not isinstance(val, str) or not val.startswith("https://"):
+                errors.append(f"{rel}: {url_field!r} must be an https:// URL")
+
         if "version" in entry:
             errors.append(
                 f"{where}: set 'version' only in {rel}, not in the "
@@ -171,20 +223,50 @@ if market is not None:
                 if not skill_md.is_file():
                     errors.append(f"{srel}: missing SKILL.md")
                     continue
-                sname = frontmatter_name(skill_md)
+                fm = frontmatter_fields(skill_md)
+                sname = fm.get("name")
                 if not sname:
                     errors.append(f"{srel}/SKILL.md: missing 'name' in frontmatter")
-                    continue
-                if not SKILL_NAME.match(sname) or len(sname) > 64:
+                else:
+                    if not SKILL_NAME.match(sname) or len(sname) > 64:
+                        errors.append(
+                            f"{srel}/SKILL.md: name {sname!r} must be lowercase "
+                            "letters, digits, and single hyphens, max 64 chars"
+                        )
+                    if sname != sdir.name:
+                        errors.append(
+                            f"{srel}/SKILL.md: name {sname!r} does not match "
+                            f"folder name {sdir.name!r}"
+                        )
+                sdesc = fm.get("description", "")
+                if not sdesc:
                     errors.append(
-                        f"{srel}/SKILL.md: name {sname!r} must be lowercase "
-                        "letters, digits, and single hyphens, max 64 chars"
+                        f"{srel}/SKILL.md: missing 'description' in frontmatter"
                     )
-                if sname != sdir.name:
+                elif len(sdesc) > 1024:
                     errors.append(
-                        f"{srel}/SKILL.md: name {sname!r} does not match "
-                        f"folder name {sdir.name!r}"
+                        f"{srel}/SKILL.md: frontmatter 'description' is "
+                        f"{len(sdesc)} chars (Agent Skills spec max is 1024)"
                     )
+
+        agents_dir = pdir / "agents"
+        if agents_dir.is_dir():
+            for agent_md in sorted(agents_dir.glob("*.md")):
+                arel = agent_md.relative_to(root)
+                afm = frontmatter_fields(agent_md)
+                aname = afm.get("name")
+                if not aname:
+                    errors.append(f"{arel}: missing 'name' in frontmatter")
+                else:
+                    if not KEBAB.match(aname):
+                        errors.append(f"{arel}: name {aname!r} must be kebab-case")
+                    if aname != agent_md.stem:
+                        errors.append(
+                            f"{arel}: name {aname!r} does not match filename "
+                            f"{agent_md.stem!r}"
+                        )
+                if not afm.get("description"):
+                    errors.append(f"{arel}: missing 'description' in frontmatter")
 
     plugins_root = root / "plugins"
     if plugins_root.is_dir():
@@ -208,6 +290,93 @@ for ref in SHARED_REFS:
                     f"{c.relative_to(root)} differs from {first.relative_to(root)}; "
                     f"copies of {ref} must be identical"
                 )
+
+
+def strip_fenced_code(text):
+    out, in_fence = [], False
+    for line in text.splitlines():
+        if re.match(r"^\s*```", line):
+            in_fence = not in_fence
+            out.append("")
+        else:
+            out.append("" if in_fence else line)
+    return "\n".join(out)
+
+
+def heading_slugs(text):
+    slugs = set()
+    for heading in re.findall(r"^#{1,6}\s+(.+)$", strip_fenced_code(text), re.M):
+        s = re.sub(r"[^\w\s-]", "", heading.strip().lower())
+        slugs.add(re.sub(r"\s+", "-", s))
+    return slugs
+
+
+readme_path = root / "README.md"
+readme_text = readme_path.read_text(encoding="utf-8") if readme_path.is_file() else ""
+if market is not None:
+    for entry in market.get("plugins", []):
+        name = entry.get("name")
+        source = entry.get("source")
+        if not name or not isinstance(source, str):
+            continue
+        pdir = (root / source).resolve()
+        if not pdir.is_dir():
+            continue
+
+        if f"(plugins/{name})" not in readme_text:
+            errors.append(
+                f"README.md: missing Plugins table entry linking to plugins/{name}"
+            )
+
+        skills_dir = pdir / "skills"
+        plugin_skills = (
+            sorted(p.name for p in skills_dir.iterdir() if p.is_dir())
+            if skills_dir.is_dir()
+            else []
+        )
+
+        plugin_readme = pdir / "README.md"
+        if not plugin_readme.is_file():
+            errors.append(f"plugins/{name}/README.md: file not found")
+        else:
+            pr_text = plugin_readme.read_text(encoding="utf-8")
+            for sk in plugin_skills:
+                if f"`{sk}`" not in pr_text:
+                    errors.append(
+                        f"plugins/{name}/README.md: does not list skill `{sk}`"
+                    )
+
+        for sk in plugin_skills:
+            cmd = f"`/{name}:{sk}`"
+            if cmd not in readme_text:
+                errors.append(
+                    f"README.md: missing slash command {cmd} in Plugins table"
+                )
+
+link_re = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+slug_cache = {}
+for md in sorted(root.rglob("*.md")):
+    if ".git" in md.parts:
+        continue
+    cleaned = strip_fenced_code(md.read_text(encoding="utf-8"))
+    for lineno, line in enumerate(cleaned.splitlines(), 1):
+        for m in link_re.finditer(line):
+            raw = m.group(1).strip()
+            if not raw or raw.startswith(("http://", "https://", "mailto:")):
+                continue
+            path_part, _, anchor = raw.partition("#")
+            target = (md.parent / path_part).resolve() if path_part else md.resolve()
+            if not target.exists():
+                errors.append(
+                    f"{md.relative_to(root)}:{lineno}: broken relative link {raw!r}"
+                )
+            elif anchor and target.is_file() and target.suffix == ".md":
+                if target not in slug_cache:
+                    slug_cache[target] = heading_slugs(target.read_text(encoding="utf-8"))
+                if anchor not in slug_cache[target]:
+                    errors.append(
+                        f"{md.relative_to(root)}:{lineno}: broken heading anchor {raw!r}"
+                    )
 
 for e in errors:
     print(f"FAIL: {e}", file=sys.stderr)
@@ -293,12 +462,52 @@ PY
 # --- 6: skill script tests ---------------------------------------------------
 echo
 echo "==> skill script tests"
-if out="$(python3 -I plugins/write/skills/write/scripts/test_lint.py 2>&1)"; then
-  echo "$out" | tail -n 1
-else
-  echo "$out" >&2
-  fail "plugins/write/skills/write/scripts/test_lint.py failed"
-fi
+python3 -B -I - "$ROOT" <<'PY' || failed=1
+import subprocess
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+script_dirs = sorted((root / "plugins").glob("*/skills/*/scripts"))
+
+errors = []
+ran = 0
+for sdir in script_dirs:
+    if not sdir.is_dir():
+        continue
+    py_files = sorted(sdir.glob("*.py"))
+    tests = [p for p in py_files if p.name.startswith("test_")]
+    impls = [p for p in py_files if not p.name.startswith("test_")]
+    rel_dir = sdir.relative_to(root)
+    if impls and not tests:
+        errors.append(
+            f"{rel_dir}: has Python script(s) ({', '.join(p.name for p in impls)}) "
+            "but no test_*.py; add unit tests alongside the scripts"
+        )
+        continue
+    for test in tests:
+        ran += 1
+        rel = test.relative_to(root)
+        proc = subprocess.run(
+            [sys.executable, "-B", "-I", str(test)],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode == 0:
+            summary = (proc.stderr or proc.stdout).strip().splitlines()[-1]
+            print(f"{rel}: {summary}")
+        else:
+            sys.stderr.write(proc.stdout)
+            sys.stderr.write(proc.stderr)
+            errors.append(f"{rel} failed")
+
+for e in errors:
+    print(f"FAIL: {e}", file=sys.stderr)
+if errors:
+    sys.exit(1)
+if ran == 0:
+    print("no skill script tests found")
+PY
 
 echo
 if [ "$failed" -ne 0 ]; then

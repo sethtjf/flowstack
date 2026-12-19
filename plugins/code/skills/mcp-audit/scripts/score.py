@@ -35,8 +35,11 @@ def load_json(path, required=True):
         if required:
             raise SystemExit(f"error: missing {path}")
         return None
-    with open(path) as f:
-        return json.load(f)
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError) as e:
+        raise SystemExit(f"error: could not parse {path}: {e}")
 
 
 def round_half_up(x):
@@ -80,6 +83,9 @@ def normalize_checks(rubric, checks_doc, errors):
 
     seen = {}
     for i, c in enumerate(checks_doc.get("checks") or []):
+        if not isinstance(c, dict):
+            errors.append(f"checks[{i}]: entry must be a JSON object")
+            continue
         cid = c.get("id")
         where = f"checks[{i}] ({cid})"
         if cid not in rubric.checks:
@@ -102,7 +108,9 @@ def normalize_checks(rubric, checks_doc, errors):
             errors.append(f"{where}: note is required (one line of evidence or reason)")
 
         score = c.get("score")
-        if score is not None and not (isinstance(score, (int, float)) and 0 <= score <= 1):
+        if score is not None and not (
+            isinstance(score, (int, float)) and not isinstance(score, bool) and 0 <= score <= 1
+        ):
             errors.append(f"{where}: score must be a number in [0, 1]")
             continue
 
@@ -210,6 +218,9 @@ def validate_changes(changes, rubric, results, errors, warnings):
         return []
     out = []
     for i, ch in enumerate(changes):
+        if not isinstance(ch, dict):
+            errors.append(f"changes[{i}]: entry must be a JSON object")
+            continue
         where = f"changes[{i}] ({ch.get('title', 'untitled')})"
         ok = True
         for field in ("title", "evidence", "change"):
@@ -237,7 +248,9 @@ def validate_changes(changes, rubric, results, errors, warnings):
                 if not isinstance(loc, dict) or not loc.get("file"):
                     errors.append(f"{where}: each location needs a file")
                     ok = False
-                elif "line" in loc and not (isinstance(loc["line"], int) and loc["line"] >= 1):
+                elif "line" in loc and not (
+                    isinstance(loc["line"], int) and not isinstance(loc["line"], bool) and loc["line"] >= 1
+                ):
                     errors.append(f"{where}: location line must be a positive integer")
                     ok = False
         if ch.get("effort") not in EFFORT:

@@ -57,14 +57,16 @@ Each skill lives in exactly one plugin. Put it in `code` or `work` if it only ma
 | Rule | Why |
 | :- | :- |
 | Every `source` directory exists | `claude plugin validate` passes a missing directory. Install then fails with `Source path does not exist`. |
-| Entry `name` equals `plugin.json` `name` | Otherwise install fails with "Plugin not found in marketplace." |
+| Entry `name` equals `plugin.json` `name` and folder name | Otherwise install fails with "Plugin not found in marketplace" and `tag-releases.yml` reads the wrong path. |
 | `source` starts with `./`, no `..` | Relative sources resolve from the repo root and cannot leave it. |
 | Every `plugins/*` directory has an entry | Catches a plugin that was unzipped but never listed. |
-| `license` and `version` set in `plugin.json` | Anthropic's plugin directory rejects plugins without a license. Version drives updates. |
+| `license`, semver `version`, `description`, `author` matching marketplace `owner`, `homepage`, and `repository` set in `plugin.json` | Anthropic's plugin directory rejects plugins without a license; semver drives tag sorting and updates; matching `author` prevents Claude Code from misattributing plugins. |
 | No `version` in the marketplace entry | When both are set, `plugin.json` wins without warning. |
-| Skill `name` matches its folder, lowercase letters, digits, and single hyphens, at most 64 chars | [Agent Skills spec](https://agentskills.io/specification). |
+| Skill `name` matches its folder (lowercase letters, digits, single hyphens, max 64 chars) and `description` is set (max 1024 chars); agent `name` matches filename stem with `description` set | [Agent Skills spec](https://agentskills.io/specification) and subagent frontmatter rules. |
 | No `SKILL.md` appears in two plugins | One home per skill: one place to edit and one slash command. |
+| READMEs list every plugin and skill, and relative markdown links resolve | Prevents new skills from drifting out of `README.md` and plugin READMEs (e.g. during merge conflicts). |
 | OpenAI manifests match `scripts/build-openai.py` output and the Agent Plugins schema's top-level keys | They are generated, so a hand edit or a skipped regeneration would ship stale metadata to ChatGPT and Codex. |
+| Every skill `scripts/` folder with Python scripts has `test_*.py` tests and passes them | Prevents untested skill scripts and rubric/doc drift from shipping silently. |
 | Marketplace name is not reserved | `claude plugin marketplace add` refuses official Anthropic names such as `claude-plugins-official`. |
 
 ## Test an install locally

@@ -60,9 +60,11 @@ def build():
     owner = market.get("owner", {}).get("name", market["name"])
     out = {}
     entries = []
+    seen = set()
 
     for entry in market["plugins"]:
         name = entry["name"]
+        seen.add(name)
         source = entry["source"]
         if not isinstance(source, str):
             raise SystemExit(f"{name}: only local ./ sources are supported")
@@ -103,6 +105,13 @@ def build():
             "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
             "category": extra["category"],
         })
+
+    unused = sorted(set(OPENAI) - seen)
+    if unused:
+        raise SystemExit(
+            f"unused OPENAI entries in scripts/build-openai.py: {', '.join(unused)} "
+            "(remove them or add the plugin to .claude-plugin/marketplace.json)"
+        )
 
     out[ROOT / ".agents" / "plugins" / "marketplace.json"] = dump({
         "name": market["name"],
