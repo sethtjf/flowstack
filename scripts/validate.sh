@@ -14,13 +14,34 @@
 #    schema's top-level rules.
 # 6. Skill script tests: every skill scripts/ directory with Python scripts
 #    must include test_*.py tests, and all discovered tests must pass.
+# 7. Plugin version bumps (when --base <git-ref> is passed, as in PR CI):
+#    any existing plugin whose shipped files changed since <git-ref> must
+#    bump its semver version in plugins/<name>/.claude-plugin/plugin.json.
 #
 # Exits non-zero if any step fails. If the `claude` CLI is not installed,
 # steps 1 and 2 are skipped with a warning and step 3 still runs.
 #
-# Usage: scripts/validate.sh   (from anywhere inside the repo)
+# Usage: scripts/validate.sh [--base <git-ref>]   (from anywhere inside the repo)
 
 set -uo pipefail
+
+BASE_REF=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --base)
+      if [ "$#" -lt 2 ]; then
+        echo "FAIL: --base requires a git ref" >&2
+        exit 1
+      fi
+      BASE_REF="$2"
+      shift 2
+      ;;
+    *)
+      echo "FAIL: unknown argument: $1 (usage: scripts/validate.sh [--base <git-ref>])" >&2
+      exit 1
+      ;;
+  esac
+done
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -558,6 +579,99 @@ if errors:
 if ran == 0:
     print("no skill script tests found")
 PY
+
+# --- 7: plugin version bumps (when --base <git-ref> is given) ----------------
+if [ -n "$BASE_REF" ]; then
+  echo
+  echo "==> plugin version bumps (vs $BASE_REF)"
+  python3 -B -I - "$ROOT" "$BASE_REF" <<'PY' || failed=1
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+base_ref = sys.argv[2]
+SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
+
+
+def parse_semver(v):
+    m = SEMVER_RE.match(str(v))
+    if not m:
+        return None
+    major, minor, patch, pre = int(m.group(1)), int(m.group(2)), int(m.group(3)), m.group(4)
+    return (major, minor, patch, 0 if pre else 1, pre or "")
+
+
+def is_shipped_plugin_file(rel_path):
+    parts = Path(rel_path).parts
+    if len(parts) < 3 or parts[0] != "plugins":
+        return False
+    sub = parts[2:]
+    if sub == ("README.md",):
+        return False
+    if len(sub) == 3 and sub[0] == "skills" and sub[2] == "README.md":
+        return False
+    if len(sub) == 4 and sub[0] == "skills" and sub[2] == "scripts" and sub[3].startswith("test_"):
+        return False
+    return True
+
+
+diff = subprocess.run(
+    ["git", "-C", str(root), "diff", "--name-only", base_ref],
+    capture_output=True,
+    text=True,
+)
+if diff.returncode != 0:
+    print(f"FAIL: could not diff against --base {base_ref!r}: {diff.stderr.strip()}", file=sys.stderr)
+    sys.exit(1)
+
+changed_plugins = {}
+for rel in diff.stdout.splitlines():
+    if is_shipped_plugin_file(rel):
+        plugin = Path(rel).parts[1]
+        changed_plugins.setdefault(plugin, []).append(rel)
+
+errors = []
+for name in sorted(changed_plugins):
+    manifest = root / "plugins" / name / ".claude-plugin" / "plugin.json"
+    if not manifest.is_file():
+        continue
+    old_show = subprocess.run(
+        ["git", "-C", str(root), "show", f"{base_ref}:plugins/{name}/.claude-plugin/plugin.json"],
+        capture_output=True,
+        text=True,
+    )
+    if old_show.returncode != 0:
+        continue
+    try:
+        old_ver = json.loads(old_show.stdout).get("version")
+        new_ver = json.loads(manifest.read_text(encoding="utf-8")).get("version")
+    except json.JSONDecodeError as e:
+        errors.append(f"plugins/{name}: could not parse plugin.json for version check: {e}")
+        continue
+
+    old_parsed, new_parsed = parse_semver(old_ver), parse_semver(new_ver)
+    if old_parsed is None or new_parsed is None:
+        errors.append(
+            f"plugins/{name}: non-semver version (base={old_ver!r}, current={new_ver!r})"
+        )
+        continue
+    if new_parsed <= old_parsed:
+        errors.append(
+            f"plugins/{name}: shipped files changed since {base_ref} without bumping "
+            f"version in plugins/{name}/.claude-plugin/plugin.json (base: {old_ver}, "
+            f"current: {new_ver}; bump version and run scripts/build-openai.py)"
+        )
+
+for e in errors:
+    print(f"FAIL: {e}", file=sys.stderr)
+if errors:
+    sys.exit(1)
+print("plugin version bumps ok")
+PY
+fi
 
 echo
 if [ "$failed" -ne 0 ]; then
