@@ -67,6 +67,7 @@ scripts/sync-shared.sh
 | `source` starts with `./`, no `..` | Relative sources resolve from the repo root and cannot leave it. |
 | Every `plugins/*` directory has an entry | Catches a plugin that was unzipped but never listed. |
 | `license`, semver `version`, `description`, `author` matching marketplace `owner`, `homepage`, and `repository` set in `plugin.json` | Anthropic's plugin directory rejects plugins without a license; semver drives tag sorting and updates; matching `author` prevents Claude Code from misattributing plugins. |
+| Plugin `version` bumped on PRs that change shipped plugin files (`scripts/validate.sh --base <ref>`) | Installed users keep their cached copy until `version` increases, and `tag-releases.yml` skips versions whose tag already exists. |
 | No `version` in the marketplace entry | When both are set, `plugin.json` wins without warning. |
 | Skill `name` matches its folder (lowercase letters, digits, single hyphens, max 64 chars) and `description` is set (max 1024 chars); agent `name` matches filename stem with `description` set | [Agent Skills spec](https://agentskills.io/specification) and subagent frontmatter rules. |
 | Shared skill copies match `shared/skills/` | One source, two plugins, no drift. |
