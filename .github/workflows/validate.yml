@@ -27,6 +27,12 @@ jobs:
       - name: Install Claude Code CLI
         run: npm i -g @anthropic-ai/claude-code
 
+      - name: Install plugin package dependencies
+        run: |
+          for lock in plugins/*/*/package-lock.json; do
+            [ -f "$lock" ] && npm ci --prefix "$(dirname "$lock")"
+          done
+
       - name: Validate marketplace and plugins
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then

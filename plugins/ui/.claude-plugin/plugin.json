@@ -1,0 +1,21 @@
+{
+  "name": "ui",
+  "version": "0.1.0",
+  "description": "Enforce Seth's UI designs with deterministic checks: oxlint rules for token colors, spacing and radius scales, z-index layers, arbitrary values, and design-system components, a script that derives the rules from a repo's own usage, and a hook that lints every UI file Claude edits.",
+  "author": {
+    "name": "sethtjf",
+    "url": "https://github.com/sethtjf"
+  },
+  "license": "MIT",
+  "keywords": [
+    "design",
+    "design-system",
+    "ui",
+    "tailwind",
+    "oxlint",
+    "lint",
+    "hooks"
+  ],
+  "homepage": "https://github.com/sethtjf/flowstack",
+  "repository": "https://github.com/sethtjf/flowstack"
+}

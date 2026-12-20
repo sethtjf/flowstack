@@ -1,0 +1,23 @@
+{
+  "name": "think",
+  "version": "0.1.0",
+  "description": "Think before and after doing: make an ask more ambitious, reframe a problem or design before building it, settle open questions with a recommended option, get a TLDR recap or why-it-matters refresher, and introspect on past sessions to improve your setup.",
+  "author": {
+    "name": "sethtjf",
+    "url": "https://github.com/sethtjf"
+  },
+  "license": "MIT",
+  "keywords": [
+    "thinking",
+    "ambition",
+    "design",
+    "architecture",
+    "decisions",
+    "summary",
+    "reflection",
+    "retrospective",
+    "session-history"
+  ],
+  "homepage": "https://github.com/sethtjf/flowstack",
+  "repository": "https://github.com/sethtjf/flowstack"
+}

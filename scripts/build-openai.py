@@ -35,7 +35,9 @@ OPENAI = {
         "category": "Productivity",
         "onboardingSkill": "./skills/setup/SKILL.md",
     },
-    "reflect": {"displayName": "Reflect", "category": "Productivity"},
+    "think": {"displayName": "Think", "category": "Productivity"},
+    "write": {"displayName": "Write", "category": "Productivity"},
+    "ui": {"displayName": "UI", "category": "Coding"},
 }
 
 PORTABLE_FIELDS = (

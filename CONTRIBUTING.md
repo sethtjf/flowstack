@@ -48,15 +48,9 @@ Each plugin lives in `plugins/<name>/` and has one entry in `.claude-plugin/mark
 2. **Bump `version` in `.claude-plugin/plugin.json`.** Installed users keep their cached copy until the version string changes, so an unbumped change never reaches them.
 3. Run `scripts/build-openai.py` to regenerate the ChatGPT and Codex manifests (`plugins/<name>/plugin.json` and `.agents/plugins/marketplace.json`), then `scripts/validate.sh`. Update the README row if the description or commands changed, and commit. The merge to `main` tags and releases the new version.
 
-## Update a shared skill
+## Where a new skill goes
 
-`ambition`, `decide`, `style`, `tldr`, and `write` ship in both `code` and `work`. Edit them only in `shared/skills/<skill>/`, then copy them into both plugins and bump both versions:
-
-```bash
-scripts/sync-shared.sh
-```
-
-`scripts/validate.sh` fails if `plugins/code/skills/<skill>/` or `plugins/work/skills/<skill>/` differs from the source.
+Each skill lives in exactly one plugin. Put it in `code` or `work` if it only makes sense in that domain, in `think` if it frames, decides, summarizes, or reflects, in `write` if it produces or checks prose, and in `ui` if it checks or fixes interface code. A UI rule that can be stated as a pattern over class strings or JSX goes in `plugins/ui/oxlint-plugin-ui` as a lint rule with tests, not in a skill. If a domain skill needs a domain-neutral one, name it in prose ("the `decide` skill if installed") instead of copying it.
 
 ## Rules the validator enforces
 
@@ -70,8 +64,8 @@ scripts/sync-shared.sh
 | Plugin `version` bumped on PRs that change shipped plugin files (`scripts/validate.sh --base <ref>`) | Installed users keep their cached copy until `version` increases, and `tag-releases.yml` skips versions whose tag already exists. |
 | No `version` in the marketplace entry | When both are set, `plugin.json` wins without warning. |
 | Skill `name` matches its folder (lowercase letters, digits, single hyphens, max 64 chars) and `description` is set (max 1024 chars); agent `name` matches filename stem with `description` set | [Agent Skills spec](https://agentskills.io/specification) and subagent frontmatter rules. |
-| Shared skill copies match `shared/skills/` | One source, two plugins, no drift. |
-| READMEs and descriptions list every plugin and skill, and relative markdown links resolve | Prevents new or shared skills from drifting out of `README.md`, plugin READMEs, and manifest descriptions (e.g. during merge conflicts). |
+| No `SKILL.md` appears in two plugins | One home per skill: one place to edit and one slash command. |
+| READMEs list every plugin and skill, and relative markdown links resolve | Prevents new skills from drifting out of `README.md` and plugin READMEs (e.g. during merge conflicts). |
 | OpenAI manifests match `scripts/build-openai.py` output and the Agent Plugins schema's top-level keys | They are generated, so a hand edit or a skipped regeneration would ship stale metadata to ChatGPT and Codex. |
 | Every skill `scripts/` folder with Python scripts has `test_*.py` tests and passes them | Prevents untested skill scripts and rubric/doc drift from shipping silently. |
 | Marketplace name is not reserved | `claude plugin marketplace add` refuses official Anthropic names such as `claude-plugins-official`. |

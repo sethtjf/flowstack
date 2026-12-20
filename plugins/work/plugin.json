@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "work",
-  "version": "0.4.1",
-  "description": "Knowledge-work mirror of the code workflow: set up a task tool of your choice, turn Slack, email, calendar, and meeting notes into action items, round them up into a land-and-launch plan, delegate to cloud sessions or a local worker, and sign off on every outward send in one review queue. Also ships the shared skills ambition, decide, style, tldr, and write (website copy, decks, and narrative).",
+  "version": "0.5.0",
+  "description": "Knowledge-work mirror of the code workflow: set up a task tool of your choice, turn Slack, email, calendar, and meeting notes into action items, round them up into a land-and-launch plan, delegate to cloud sessions or a local worker, and sign off on every outward send in one review queue. Pairs with think and write.",
   "author": {
     "name": "sethtjf",
     "url": "https://github.com/sethtjf"
@@ -17,19 +17,14 @@
     "email",
     "calendar",
     "delegation",
-    "review",
-    "summary",
-    "writing",
-    "copywriting",
-    "presentations",
-    "editing"
+    "review"
   ],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Work",
-        "shortDescription": "Work workflow: turn Slack, email, calendar, and meeting notes into action items, delegate them to cloud sessions or a local worker, and sign off on every outward send. Includes the shared skills ambition, decide, style, tldr, and write.",
-        "longDescription": "Knowledge-work mirror of the code workflow: set up a task tool of your choice, turn Slack, email, calendar, and meeting notes into action items, round them up into a land-and-launch plan, delegate to cloud sessions or a local worker, and sign off on every outward send in one review queue. Also ships the shared skills ambition, decide, style, tldr, and write (website copy, decks, and narrative).",
+        "shortDescription": "Work workflow: turn Slack, email, calendar, and meeting notes into action items, delegate them to cloud sessions or a local worker, and sign off on every outward send.",
+        "longDescription": "Knowledge-work mirror of the code workflow: set up a task tool of your choice, turn Slack, email, calendar, and meeting notes into action items, round them up into a land-and-launch plan, delegate to cloud sessions or a local worker, and sign off on every outward send in one review queue. Pairs with think and write.",
         "developerName": "sethtjf",
         "category": "Productivity",
         "websiteURL": "https://github.com/sethtjf/flowstack"

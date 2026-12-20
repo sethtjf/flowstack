@@ -6,14 +6,18 @@
 # 3. Structural checks the CLI does not cover: JSON syntax, `source` paths
 #    that exist, marketplace/plugin.json name agreement, license fields,
 #    skill names, and plugin directories missing from marketplace.json.
-# 4. Shared skills: every shared/skills/<skill>/ must exist, byte for byte,
-#    in plugins/code/skills/ and plugins/work/skills/ (scripts/sync-shared.sh).
+# 4. One home per skill: no SKILL.md is copied into a second plugin, so
+#    every skill has one source and one slash command. (code and work each
+#    have their own, different, roundup and deliver.)
 # 5. OpenAI configs (ChatGPT and Codex): .agents/plugins/marketplace.json and
 #    plugins/<name>/plugin.json must match what scripts/build-openai.py
 #    generates, and each plugin.json must fit the portable Agent Plugins
 #    schema's top-level rules.
 # 6. Skill script tests: every skill scripts/ directory with Python scripts
 #    must include test_*.py tests, and all discovered tests must pass.
+#    Node packages inside a plugin (plugins/*/*/package.json with a test
+#    script, such as plugins/ui/oxlint-plugin-ui) run `npm test`; install
+#    their dependencies first with `npm ci --prefix <dir>` (CI does).
 # 7. Plugin version bumps (when --base <git-ref> is passed, as in PR CI):
 #    any existing plugin whose shipped files changed since <git-ref> must
 #    bump its semver version in plugins/<name>/.claude-plugin/plugin.json.
@@ -334,14 +338,6 @@ def heading_slugs(text):
 
 readme_path = root / "README.md"
 readme_text = readme_path.read_text(encoding="utf-8") if readme_path.is_file() else ""
-shared_root = root / "shared" / "skills"
-shared_skills = (
-    sorted(p.name for p in shared_root.iterdir() if p.is_dir())
-    if shared_root.is_dir()
-    else []
-)
-shared_set = set(shared_skills)
-
 if market is not None:
     for entry in market.get("plugins", []):
         name = entry.get("name")
@@ -376,44 +372,11 @@ if market is not None:
                     )
 
         for sk in plugin_skills:
-            if sk in shared_set and name in ("code", "work"):
-                continue
             cmd = f"`/{name}:{sk}`"
             if cmd not in readme_text:
                 errors.append(
                     f"README.md: missing slash command {cmd} in Plugins table"
                 )
-
-        if shared_skills and name in ("code", "work"):
-            mdesc = entry.get("description", "")
-            for sk in shared_skills:
-                if not re.search(rf"\b{re.escape(sk)}\b", mdesc):
-                    errors.append(
-                        f".claude-plugin/marketplace.json ({name}): description does "
-                        f"not mention shared skill {sk!r} (update description and run "
-                        "scripts/build-openai.py)"
-                    )
-            manifest = pdir / ".claude-plugin" / "plugin.json"
-            if manifest.is_file():
-                pdesc = load_json(manifest)
-                if pdesc is not None:
-                    for sk in shared_skills:
-                        if not re.search(rf"\b{re.escape(sk)}\b", pdesc.get("description", "")):
-                            errors.append(
-                                f"{manifest.relative_to(root)}: description does not "
-                                f"mention shared skill {sk!r} (update description and "
-                                "run scripts/build-openai.py)"
-                            )
-
-if shared_skills:
-    for doc_rel in ("README.md", "CONTRIBUTING.md", "shared/README.md"):
-        doc = root / doc_rel
-        if not doc.is_file():
-            continue
-        dtext = doc.read_text(encoding="utf-8")
-        for sk in shared_skills:
-            if f"`{sk}`" not in dtext:
-                errors.append(f"{doc_rel}: missing shared skill `{sk}`")
 
 link_re = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 slug_cache = {}
@@ -459,25 +422,25 @@ if errors:
 print("structural checks passed")
 PY
 
-# --- 4: shared skills match their source -------------------------------------
+# --- 4: one home per skill ----------------------------------------------------
 echo
-echo "==> shared skills"
-shared_failed=0
-for src in shared/skills/*/; do
-  [ -d "$src" ] || continue
-  skill="$(basename "$src")"
-  for domain in code work; do
-    dest="plugins/$domain/skills/$skill"
-    if [ ! -d "$dest" ]; then
-      fail "$dest missing; run scripts/sync-shared.sh"
-      shared_failed=1
-    elif ! diff -r --exclude=__pycache__ --exclude='*.pyc' "${src%/}" "$dest" >/dev/null; then
-      fail "$dest differs from shared/skills/$skill; edit shared/skills/ and run scripts/sync-shared.sh"
-      shared_failed=1
-    fi
-  done
-done
-[ "$shared_failed" -eq 0 ] && echo "shared skills match"
+echo "==> one home per skill"
+python3 -B -I - "$ROOT" <<'PY' || failed=1
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+root = Path(sys.argv[1])
+by_text = defaultdict(list)
+for skill_md in sorted(root.glob("plugins/*/skills/*/SKILL.md")):
+    by_text[skill_md.read_bytes()].append(str(skill_md.relative_to(root)))
+dupes = [paths for paths in by_text.values() if len(paths) > 1]
+for paths in dupes:
+    print(f"FAIL: same SKILL.md in more than one plugin: {', '.join(paths)}", file=sys.stderr)
+if dupes:
+    sys.exit(1)
+print("every skill lives in exactly one plugin")
+PY
 
 # --- 5: OpenAI configs (ChatGPT and Codex) -----------------------------------
 echo
@@ -542,20 +505,7 @@ import sys
 from pathlib import Path
 
 root = Path(sys.argv[1])
-shared_root = root / "shared" / "skills"
-shared_skills = (
-    {p.name for p in shared_root.iterdir() if p.is_dir()}
-    if shared_root.is_dir()
-    else set()
-)
-
-script_dirs = []
-if shared_root.is_dir():
-    script_dirs.extend(sorted(shared_root.glob("*/scripts")))
-for sdir in sorted((root / "plugins").glob("*/skills/*/scripts")):
-    if sdir.parent.name in shared_skills:
-        continue
-    script_dirs.append(sdir)
+script_dirs = sorted((root / "plugins").glob("*/skills/*/scripts"))
 
 errors = []
 ran = 0
@@ -595,6 +545,33 @@ if errors:
 if ran == 0:
     print("no skill script tests found")
 PY
+
+# --- 6b: node package tests inside plugins ------------------------------------
+echo
+echo "==> plugin package tests"
+for pkg in plugins/*/*/package.json; do
+  [ -f "$pkg" ] || continue
+  dir="$(dirname "$pkg")"
+  grep -q '"test"' "$pkg" || continue
+  if ! command -v node >/dev/null 2>&1; then
+    fail "$dir: node is required to run its tests"
+    continue
+  fi
+  if [ ! -d "$dir/node_modules" ]; then
+    if [ -n "${CI:-}" ]; then
+      fail "$dir: dependencies not installed; run npm ci --prefix $dir"
+    else
+      echo "WARN: $dir: dependencies not installed; skipping its tests (run npm ci --prefix $dir)" >&2
+    fi
+    continue
+  fi
+  if out="$(npm test --prefix "$dir" --silent 2>&1)"; then
+    echo "$dir: $(echo "$out" | grep -E '^# (pass|fail)' | tr '\n' ' ')"
+  else
+    echo "$out" >&2
+    fail "$dir: npm test failed"
+  fi
+done
 
 # --- 7: plugin version bumps (when --base <git-ref> is given) ----------------
 if [ -n "$BASE_REF" ]; then

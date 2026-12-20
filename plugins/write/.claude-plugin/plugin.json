@@ -1,0 +1,20 @@
+{
+  "name": "write",
+  "version": "0.1.0",
+  "description": "Write in Seth's style: the style rules for every reply and draft, and a write skill for website copy, decks, and narrative (memos, essays, reports) with an optional SlopSift or Vale lint.",
+  "author": {
+    "name": "sethtjf",
+    "url": "https://github.com/sethtjf"
+  },
+  "license": "MIT",
+  "keywords": [
+    "writing",
+    "style",
+    "copywriting",
+    "presentations",
+    "editing",
+    "lint"
+  ],
+  "homepage": "https://github.com/sethtjf/flowstack",
+  "repository": "https://github.com/sethtjf/flowstack"
+}

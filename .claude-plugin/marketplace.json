@@ -1,6 +1,6 @@
 {
   "name": "flowstack",
-  "description": "Seth's Claude plugins: code and work for doing tasks, and reflect for improving the setup from session history.",
+  "description": "Seth's Claude plugins: code and work for doing tasks, think for framing and reflecting, write for prose in Seth's style, and ui for enforcing UI designs with lint rules.",
   "owner": {
     "name": "sethtjf",
     "url": "https://github.com/sethtjf"
@@ -10,19 +10,31 @@
       "name": "code",
       "source": "./plugins/code",
       "category": "code",
-      "description": "Code workflow: board GitHub epics, round up PRs, issues, and agent sessions into one land-and-launch plan, deliver an item locally, parallelize sequential async calls on hot paths, reframe a problem or design before building it, and audit MCP servers you build. Includes the shared skills ambition, decide, style, tldr, and write."
+      "description": "Code workflow: board GitHub epics, round up PRs, issues, and agent sessions into one land-and-launch plan, deliver an item locally, parallelize sequential async calls on hot paths, and audit MCP servers you build."
     },
     {
       "name": "work",
       "source": "./plugins/work",
       "category": "work",
-      "description": "Work workflow: turn Slack, email, calendar, and meeting notes into action items, delegate them to cloud sessions or a local worker, and sign off on every outward send. Includes the shared skills ambition, decide, style, tldr, and write."
+      "description": "Work workflow: turn Slack, email, calendar, and meeting notes into action items, delegate them to cloud sessions or a local worker, and sign off on every outward send."
     },
     {
-      "name": "reflect",
-      "source": "./plugins/reflect",
-      "category": "reflect",
-      "description": "Improve your setup from session history: introspect reviews past chats and Claude Code sessions, shows patterns with counts and quotes, and interviews you until you can name what you want, then extracts it."
+      "name": "think",
+      "source": "./plugins/think",
+      "category": "think",
+      "description": "Frame and reflect: ambition, reframe, decide, tldr, and introspect over past sessions. Works alongside code or work."
+    },
+    {
+      "name": "write",
+      "source": "./plugins/write",
+      "category": "write",
+      "description": "Write in Seth's style: style rules plus a write skill for website copy, decks, and narrative."
+    },
+    {
+      "name": "ui",
+      "source": "./plugins/ui",
+      "category": "code",
+      "description": "Enforce Seth's UI designs with deterministic checks: oxlint rules for colors, scales, z-index, arbitrary values, and components, derived from the repo's own usage, plus a hook that lints every UI file Claude edits."
     }
   ]
 }

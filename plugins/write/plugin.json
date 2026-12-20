@@ -1,0 +1,33 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "write",
+  "version": "0.1.0",
+  "description": "Write in Seth's style: the style rules for every reply and draft, and a write skill for website copy, decks, and narrative (memos, essays, reports) with an optional SlopSift or Vale lint.",
+  "author": {
+    "name": "sethtjf",
+    "url": "https://github.com/sethtjf"
+  },
+  "homepage": "https://github.com/sethtjf/flowstack",
+  "repository": "https://github.com/sethtjf/flowstack",
+  "license": "MIT",
+  "keywords": [
+    "writing",
+    "style",
+    "copywriting",
+    "presentations",
+    "editing",
+    "lint"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Write",
+        "shortDescription": "Write in Seth's style: style rules plus a write skill for website copy, decks, and narrative.",
+        "longDescription": "Write in Seth's style: the style rules for every reply and draft, and a write skill for website copy, decks, and narrative (memos, essays, reports) with an optional SlopSift or Vale lint.",
+        "developerName": "sethtjf",
+        "category": "Productivity",
+        "websiteURL": "https://github.com/sethtjf/flowstack"
+      }
+    }
+  }
+}
